@@ -27,6 +27,12 @@ const icons = {
       <path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18 14.8c1.9.7 3.2 2.4 3.5 5.2" />
     </Icon>
   ),
+  history: (
+    <Icon>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </Icon>
+  ),
   personnel: (
     <Icon>
       <circle cx="9" cy="8" r="3.5" />
@@ -73,6 +79,13 @@ const NAV_ITEMS = [
     description: (role) =>
       role === "Admin" ? "Manage student records, photos and CORs" : "Look up registered students (view only)",
     icon: icons.students,
+    roles: ["Admin", "Security"],
+  },
+  {
+    to: "/history",
+    label: "Entry Log",
+    description: "Every scan: who entered, who was denied, and why",
+    icon: icons.history,
     roles: ["Admin", "Security"],
   },
   {

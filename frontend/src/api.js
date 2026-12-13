@@ -201,7 +201,9 @@ export async function deleteStudent(studentID) {
 
 /* ---------- Scanner ---------- */
 
-// POST /api/scan { code }  ->  { status: "entered" | "denied", reason?, student? }
+// POST /api/scan { code }  ->  { status: "entered" | "denied" | "incomplete", reason?, missing?, student? }
+// "incomplete" = the student is registered but is missing the COR and/or the face photo. Nothing is
+// saved yet: the guard chooses with decideScan() below.
 // The backend looks the code up by hashedID and adds 1 to today's row in the logs table.
 // "entered" = student found, with both a COR and a face photo on file. "denied" = anything else.
 export async function verifyScan(code) {
@@ -209,18 +211,22 @@ export async function verifyScan(code) {
     const student = mockStudents.find((s) => s.hashedID === code);
     if (!student) {
       mockToday.denied += 1;
+      addMockScan({ status: "denied", reason: "QR code not recognized" });
       return { status: "denied", reason: "This QR code is not recognized.", student: null };
     }
-    if (!student.imageUrl) {
-      mockToday.denied += 1;
-      return { status: "denied", reason: "No COR is on file for this student.", student: { ...student } };
-    }
-    if (!student.photoUrl) {
-      mockToday.denied += 1;
-      return { status: "denied", reason: "No face photo is on file for this student.", student: { ...student } };
+    const missing = [!student.imageUrl && "COR", !student.photoUrl && "Photo"].filter(Boolean);
+    if (missing.length > 0) {
+      // registered but incomplete: nothing is counted until the guard decides (see decideScan)
+      return {
+        status: "incomplete",
+        reason: `Registered but missing ${missing.join(" and ")} in the system.`,
+        missing,
+        student: { ...student },
+      };
     }
     mockEntries.push({ studentID: student.studentID, daysAgo: 0 });
     mockToday.entered += 1;
+    addMockScan({ status: "entered", student });
     return { status: "entered", student: { ...student } };
   }
   const res = await request("/api/scan", { method: "POST", body: JSON.stringify({ code }) });
@@ -388,4 +394,128 @@ export async function getRecordStats() {
     };
   }
   return request("/api/stats/records");
+}
+
+// POST /api/scan/decision { code, decision: "entered" | "denied" }
+// The guard's choice for a registered student whose COR and/or photo is missing. This is what gets saved.
+export async function decideScan(code, decision) {
+  if (MOCK) {
+    const student = mockStudents.find((s) => s.hashedID === code);
+    if (!student) throw new Error("This QR code is not recognized.");
+    const missingCor = !student.imageUrl;
+    const missingPhoto = !student.photoUrl;
+    const missing = [missingCor && "COR", missingPhoto && "Photo"].filter(Boolean).join(" and ");
+    if (decision === "entered") {
+      mockEntries.push({ studentID: student.studentID, daysAgo: 0 });
+      mockToday.entered += 1;
+    } else {
+      mockToday.denied += 1;
+    }
+    addMockScan({
+      status: decision,
+      student,
+      missingCor,
+      missingPhoto,
+      reason: `${decision === "entered" ? "Let in by guard" : "Denied by guard"}: missing ${missing}`,
+    });
+    return { status: decision };
+  }
+  return request("/api/scan/decision", { method: "POST", body: JSON.stringify({ code, decision }) });
+}
+
+/* ---------- Entry log ---------- */
+
+// Mock mode only: the scan history, filled by the scans made in this session plus a few examples
+const toLocalIso = (d) => {
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+};
+
+const mockScans = [];
+function addMockScan({ status, student = null, reason = null, missingCor = false, missingPhoto = false, minutesAgo = 0 }) {
+  mockScans.unshift({
+    scanID: mockScans.length + 1,
+    scannedAt: toLocalIso(new Date(Date.now() - minutesAgo * 60000)),
+    status,
+    studentID: student?.studentID ?? null,
+    name: student?.name ?? null,
+    section: student ? String(student.section) : null,
+    course: student ? student.course.trim().toUpperCase() : null,
+    year: student ? normalizeYearValue(student.year) : null,
+    missingCor,
+    missingPhoto,
+    reason,
+    scannedBy: "Security Guard",
+  });
+}
+
+mockStudents.forEach((s, i) => {
+  const missingCor = !s.imageUrl;
+  const missingPhoto = !s.photoUrl;
+  const incomplete = missingCor || missingPhoto;
+  const letIn = i % 2 === 0;
+  const missing = [missingCor && "COR", missingPhoto && "Photo"].filter(Boolean).join(" and ");
+  addMockScan({
+    status: incomplete && !letIn ? "denied" : "entered",
+    student: s,
+    missingCor,
+    missingPhoto,
+    reason: incomplete ? `${letIn ? "Let in by guard" : "Denied by guard"}: missing ${missing}` : null,
+    minutesAgo: 8 + i * 17,
+  });
+});
+addMockScan({ status: "denied", reason: "QR code not recognized", minutesAgo: 3 });
+
+function mockOutcome(scan) {
+  if (scan.status === "entered") return scan.missingCor || scan.missingPhoto ? "let_in" : "verified";
+  if (!scan.studentID) return "unrecognized";
+  return scan.reason?.startsWith("Denied by guard") ? "guard_denied" : "denied";
+}
+
+function mockHistory({ period, status, q, page, pageSize }) {
+  const days = { today: 1, "7d": 7, "30d": 30 }[period];
+  const cutoff = new Date();
+  cutoff.setHours(0, 0, 0, 0);
+  if (days) cutoff.setDate(cutoff.getDate() - (days - 1));
+  const text = q.trim().toLowerCase();
+
+  const matches = mockScans
+    .filter((s) => !days || new Date(s.scannedAt) >= cutoff)
+    .filter(
+      (s) =>
+        !text ||
+        [s.studentID, s.name, s.course, s.section, s.year].some((v) => String(v ?? "").toLowerCase().includes(text))
+    )
+    .sort((a, b) => b.scannedAt.localeCompare(a.scannedAt) || b.scanID - a.scanID);
+
+  const isIncomplete = (s) => s.missingCor || s.missingPhoto;
+  const counts = {
+    all: matches.length,
+    entered: matches.filter((s) => s.status === "entered").length,
+    denied: matches.filter((s) => s.status === "denied").length,
+    incomplete: matches.filter(isIncomplete).length,
+  };
+  const shown = matches.filter(
+    (s) => status === "all" || (status === "incomplete" ? isIncomplete(s) : s.status === status)
+  );
+  const pages = Math.max(1, Math.ceil(shown.length / pageSize));
+  return {
+    total: shown.length,
+    page,
+    pageSize,
+    pages,
+    counts,
+    items: shown.slice((page - 1) * pageSize, page * pageSize).map((s) => ({ ...s, outcome: mockOutcome(s) })),
+  };
+}
+
+// GET /api/history?period=today|7d|30d|all&status=all|entered|denied|incomplete&q=&page=&pageSize=
+//   ->  { total, page, pageSize, pages, counts: { all, entered, denied, incomplete },
+//         items: [{ scanID, scannedAt, status, outcome, studentID, name, section, course, year,
+//                   missingCor, missingPhoto, reason, scannedBy }] }
+// Searching, filtering and paging are done by the server, so the list can grow large.
+export async function getScans({ period = "today", status = "all", q = "", page = 1, pageSize = 25 } = {}) {
+  if (MOCK) return mockHistory({ period, status, q, page, pageSize });
+  const params = new URLSearchParams({ period, status, q, page: String(page), pageSize: String(pageSize) });
+  return request(`/api/history?${params}`);
 }

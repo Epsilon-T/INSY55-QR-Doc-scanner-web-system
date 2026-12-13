@@ -21,13 +21,15 @@ export default function FilterPill({ label, count, color, active, onClick }) {
     >
       {color && <span className="size-2.5 rounded-full" style={{ background: color }} />}
       {label}
-      <span
-        className={`rounded-full px-1.5 text-xs tabular-nums ${
-          color ? "bg-white/70" : active ? "bg-white/20" : "bg-line"
-        }`}
-      >
-        {count}
-      </span>
+      {count !== undefined && (
+        <span
+          className={`rounded-full px-1.5 text-xs tabular-nums ${
+            color ? "bg-white/70" : active ? "bg-white/20" : "bg-line"
+          }`}
+        >
+          {count}
+        </span>
+      )}
     </button>
   );
 }

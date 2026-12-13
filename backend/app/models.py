@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from sqlalchemy import Date, DateTime, Enum, Integer, String
+from sqlalchemy import Boolean, Date, DateTime, Enum, Integer, String
 from sqlalchemy.dialects.mysql import MEDIUMBLOB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -52,6 +52,11 @@ class Scan(Base):
     scannedAt: Mapped[datetime] = mapped_column(DateTime, index=True)
     status: Mapped[str] = mapped_column(Enum("entered", "denied"))
     studentID: Mapped[str | None] = mapped_column(String(20), nullable=True)  # empty for unknown QR codes
+    studentName: Mapped[str | None] = mapped_column(String(150), nullable=True)  # copied at scan time
     course: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    section: Mapped[str | None] = mapped_column(String(20), nullable=True)  # copied at scan time
     year: Mapped[str | None] = mapped_column(String(20), nullable=True)
     staffID: Mapped[int | None] = mapped_column(Integer, nullable=True)  # the guard who scanned
+    reason: Mapped[str | None] = mapped_column(String(120), nullable=True)  # why, when the guard decided by hand
+    missingCor: Mapped[bool] = mapped_column(Boolean, default=False)  # the COR was not in the system at scan time
+    missingPhoto: Mapped[bool] = mapped_column(Boolean, default=False)  # the photo was not in the system at scan time

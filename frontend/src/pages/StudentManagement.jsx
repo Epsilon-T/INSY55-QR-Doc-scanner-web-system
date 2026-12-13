@@ -14,10 +14,7 @@ const btnSecondary = "rounded-md border border-line bg-white px-5 py-2.5 font-se
 const btnDanger = "rounded-md bg-bad px-5 py-2.5 font-semibold text-white hover:opacity-90 disabled:opacity-60";
 const btnSmall = "rounded-md border bg-white px-3 py-1.5 text-sm font-semibold";
 const th = "bg-paper px-4 py-3 text-sm font-semibold text-muted";
-// Cells of a student row. On phones the row is a small card, so the table cell padding only applies on wide screens.
-const cell = "xl:border-b xl:border-line xl:px-4 xl:py-3.5";
-// Small caption in front of a value on phones, taken from the cell's data-label
-const inlineLabel = "before:mr-1.5 before:text-xs before:font-semibold before:text-muted before:content-[attr(data-label)] xl:before:hidden";
+const td = "border-b border-line px-4 py-3.5";
 
 const YEARS = ["1st Year", "2nd Year", "3rd Year", "4th Year"];
 const SECTIONS = ["1", "2", "3", "4", "5", "6", "7", "8"];
@@ -278,15 +275,17 @@ function StudentForm({ student, courses, onSave, onCancel }) {
           <Field
             label="Student number"
             error={errors.studentID}
-            hint={isEdit ? "The student number can't be changed." : "The student's QR code is created from this number."}
+            hint={isEdit ? "The student number can't be changed." : "Exactly 9 digits. The student's QR code is created from this number."}
           >
             <input
               className={`${inputClass} ${flag("studentID")}`}
               value={fields.studentID}
-              onChange={change("studentID")}
+              onChange={(e) => change("studentID")({ target: { value: e.target.value.replace(/\D/g, "").slice(0, 9) } })}
               onBlur={() => !isEdit && touch("studentID")}
               disabled={isEdit}
-              maxLength={20}
+              maxLength={9}
+              inputMode="numeric"
+              placeholder={isEdit ? undefined : "9 digits, e.g. 202412345"}
               autoComplete="off"
               {...invalidProps("studentID")}
             />
@@ -385,6 +384,47 @@ function StudentForm({ student, courses, onSave, onCancel }) {
         </button>
       </div>
     </form>
+  );
+}
+
+function StudentAvatar({ student }) {
+  return student.photoUrl ? (
+    <img src={student.photoUrl} alt="" className="size-9 shrink-0 rounded-full border border-line object-cover" />
+  ) : (
+    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-navy/10 text-sm font-bold text-navy">
+      {initials(student.name)}
+    </span>
+  );
+}
+
+function CorStatus({ student, onView }) {
+  return student.imageUrl ? (
+    <button className="rounded-full bg-ok/10 px-3 py-1 text-sm font-semibold text-ok hover:bg-ok/20" onClick={onView}>
+      View COR
+    </button>
+  ) : (
+    <span className="rounded-full bg-bad/10 px-3 py-1 text-sm font-semibold text-bad">Missing</span>
+  );
+}
+
+function PhotoStatus({ student, onView }) {
+  return student.photoUrl ? (
+    <button className="rounded-full bg-ok/10 px-3 py-1 text-sm font-semibold text-ok hover:bg-ok/20" onClick={onView}>
+      View photo
+    </button>
+  ) : (
+    <span className="rounded-full bg-bad/10 px-3 py-1 text-sm font-semibold text-bad">Missing</span>
+  );
+}
+
+// QR, Edit and Delete. onAction receives "qr", "edit" or "delete".
+function RowActions({ onAction }) {
+  return (
+    <>
+      <button className={`${btnSmall} border-line text-navy hover:bg-paper`} onClick={() => onAction("qr")}>QR</button>
+      <button className={`${btnSmall} border-line text-navy hover:bg-paper`} onClick={() => onAction("edit")}>Edit</button>
+      <button className={`${btnSmall} border-bad/30 text-bad hover:bg-bad/10`} onClick={() => onAction("delete")}>Delete</button>
+    </>
   );
 }
 
@@ -635,107 +675,119 @@ export default function StudentManagement() {
               </button>
 
               {open && (
-                <div className="overflow-x-auto rounded-xl border border-line bg-white shadow-sm">
-                  {/* Below very wide screens each student stacks into a small card; on wide screens it is a normal table */}
-                  <table
-                    className={`block w-full border-collapse text-left xl:table xl:table-fixed ${
-                      canEdit ? "xl:min-w-[60rem]" : "xl:min-w-[46rem]"
-                    }`}
-                  >
-                    <colgroup className="hidden xl:table-column-group">
-                      <col className="w-40" />
-                      <col />
-                      <col className="w-24" />
-                      <col className="w-36" />
-                      <col className="w-32" />
-                      {canEdit && <col className="w-56" />}
-                    </colgroup>
-                    <thead className="hidden xl:table-header-group">
-                      <tr>
-                        <th className={`${th} text-left`}>Student number</th>
-                        <th className={`${th} text-left`}>Name</th>
-                        {(canEdit ? ["Section", "COR", "Photo", "Actions"] : ["Section", "COR", "Photo"]).map((h) => (
-                          <th key={h} className={`${th} text-center`}>{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    {g.years.map((y) => (
-                      <tbody key={y.year} className="block xl:table-row-group xl:[&:last-child>tr:last-child>td]:border-b-0">
-                        <tr className="block xl:table-row">
-                          <th colSpan={canEdit ? 6 : 5} scope="colgroup" className="block border-b border-line bg-navy/5 px-4 py-2 text-left text-sm font-semibold text-navy xl:table-cell">
-                            {y.year}
-                            <span className="ml-2 font-normal text-muted">{y.students.length}</span>
-                          </th>
+                <div className="overflow-hidden rounded-xl border border-line bg-white shadow-sm">
+                  {/* Wide screens: a normal table */}
+                  <div className="hidden overflow-x-auto xl:block">
+                    <table
+                      className={`w-full table-fixed border-collapse text-left ${
+                        canEdit ? "min-w-[60rem]" : "min-w-[46rem]"
+                      }`}
+                    >
+                      <colgroup>
+                        <col className="w-40" />
+                        <col />
+                        <col className="w-24" />
+                        <col className="w-36" />
+                        <col className="w-36" />
+                        {canEdit && <col className="w-56" />}
+                      </colgroup>
+                      <thead>
+                        <tr>
+                          <th className={`${th} text-left`}>Student number</th>
+                          <th className={`${th} text-left`}>Name</th>
+                          {(canEdit ? ["Section", "COR", "Photo", "Actions"] : ["Section", "COR", "Photo"]).map((h) => (
+                            <th key={h} className={`${th} text-center`}>{h}</th>
+                          ))}
                         </tr>
-                        {y.students.map((s) => (
-                          <tr
-                            key={s.studentID}
-                            className="grid grid-cols-2 gap-x-4 gap-y-2 border-b border-line p-4 last:border-b-0 hover:bg-paper xl:table-row xl:gap-0 xl:border-b-0 xl:p-0"
-                          >
-                            <td className={`${cell} order-2 pl-12 text-sm tabular-nums text-muted xl:pl-4 xl:text-base xl:text-ink`}>
-                              <Highlight text={s.studentID} query={query} />
-                            </td>
-                            <td className={`${cell} order-1 col-span-2`}>
-                              <div className="flex min-w-0 items-center gap-3">
-                                {s.photoUrl ? (
-                                  <img src={s.photoUrl} alt="" className="size-9 shrink-0 rounded-full border border-line object-cover" />
-                                ) : (
-                                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-navy/10 text-sm font-bold text-navy">
-                                    {initials(s.name)}
+                      </thead>
+                      {g.years.map((y) => (
+                        <tbody key={y.year} className="[&:last-child>tr:last-child>td]:border-b-0">
+                          <tr>
+                            <th colSpan={canEdit ? 6 : 5} scope="colgroup" className="border-b border-line bg-navy/5 px-4 py-2 text-left text-sm font-semibold text-navy">
+                              {y.year}
+                              <span className="ml-2 font-normal text-muted">{y.students.length}</span>
+                            </th>
+                          </tr>
+                          {y.students.map((s) => (
+                            <tr key={s.studentID} className="hover:bg-paper">
+                              <td className={`${td} tabular-nums`}>
+                                <Highlight text={s.studentID} query={query} />
+                              </td>
+                              <td className={td}>
+                                <div className="flex min-w-0 items-center gap-3">
+                                  <StudentAvatar student={s} />
+                                  <span className="min-w-0 truncate font-medium" title={s.name}>
+                                    <Highlight text={s.name} query={query} />
                                   </span>
-                                )}
-                                <span className="min-w-0 truncate font-medium" title={s.name}>
-                                  <Highlight text={s.name} query={query} />
+                                </div>
+                              </td>
+                              <td className={`${td} text-center`}>
+                                <Highlight text={s.section} query={query} />
+                              </td>
+                              <td className={`${td} text-center`}>
+                                <CorStatus student={s} onView={() => setModal({ type: "view", student: s })} />
+                              </td>
+                              <td className={`${td} text-center`}>
+                                <PhotoStatus student={s} onView={() => setModal({ type: "view", student: s })} />
+                              </td>
+                              {canEdit && (
+                                <td className={td}>
+                                  <div className="flex justify-center gap-2">
+                                    <RowActions onAction={(type) => setModal({ type, student: s })} />
+                                  </div>
+                                </td>
+                              )}
+                            </tr>
+                          ))}
+                        </tbody>
+                      ))}
+                    </table>
+                  </div>
+
+                  {/* Phones and tablets: one small card per student */}
+                  <div className="xl:hidden">
+                    {g.years.map((y) => (
+                      <section key={y.year} aria-label={y.year}>
+                        <h3 className="border-b border-line bg-navy/5 px-4 py-2 text-sm font-semibold text-navy">
+                          {y.year}
+                          <span className="ml-2 font-normal text-muted">{y.students.length}</span>
+                        </h3>
+                        <ul>
+                          {y.students.map((s) => (
+                            <li key={s.studentID} className="border-b border-line p-4 last:border-b-0">
+                              <div className="flex items-center gap-3">
+                                <StudentAvatar student={s} />
+                                <div className="min-w-0">
+                                  <p className="truncate font-medium" title={s.name}>
+                                    <Highlight text={s.name} query={query} />
+                                  </p>
+                                  <p className="truncate text-sm text-muted">
+                                    <span className="tabular-nums"><Highlight text={s.studentID} query={query} /></span>
+                                    {" · "}Section <Highlight text={s.section} query={query} />
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 pl-12">
+                                <span className="flex items-center gap-2 text-sm text-muted">
+                                  COR
+                                  <CorStatus student={s} onView={() => setModal({ type: "view", student: s })} />
+                                </span>
+                                <span className="flex items-center gap-2 text-sm text-muted">
+                                  Photo
+                                  <PhotoStatus student={s} onView={() => setModal({ type: "view", student: s })} />
                                 </span>
                               </div>
-                            </td>
-                            <td className={`${cell} order-3 text-sm text-muted xl:text-center xl:text-base xl:text-ink ${inlineLabel}`} data-label="Section">
-                              <Highlight text={s.section} query={query} />
-                            </td>
-                            <td className={`${cell} order-4 pl-12 xl:pl-4 xl:text-center ${inlineLabel}`} data-label="COR">
-                              {s.imageUrl ? (
-                                <button
-                                  className="rounded-full bg-ok/10 px-3 py-1 text-sm font-semibold text-ok hover:bg-ok/20"
-                                  onClick={() => setModal({ type: "view", student: s })}
-                                >
-                                  View COR
-                                </button>
-                              ) : (
-                                <span className="rounded-full bg-bad/10 px-3 py-1 text-sm font-semibold text-bad">Missing</span>
+                              {canEdit && (
+                                <div className="mt-3 flex justify-end gap-2">
+                                  <RowActions onAction={(type) => setModal({ type, student: s })} />
+                                </div>
                               )}
-                            </td>
-                            <td className={`${cell} order-5 xl:text-center ${inlineLabel}`} data-label="Photo">
-                              {s.photoUrl ? (
-                                <button
-                                  className="rounded-full bg-ok/10 px-3 py-1 text-sm font-semibold text-ok hover:bg-ok/20"
-                                  onClick={() => setModal({ type: "view", student: s })}
-                                >
-                                  View photo
-                                </button>
-                              ) : (
-                                <span className="rounded-full bg-bad/10 px-3 py-1 text-sm font-semibold text-bad">Missing</span>
-                              )}
-                            </td>
-                            {canEdit && (
-                            <td className={`${cell} order-6 col-span-2 pt-1 xl:pt-3.5`}>
-                              <div className="flex justify-end gap-2 xl:justify-center">
-                                <button className={`${btnSmall} border-line text-navy hover:bg-paper`} onClick={() => setModal({ type: "qr", student: s })}>
-                                  QR
-                                </button>
-                                <button className={`${btnSmall} border-line text-navy hover:bg-paper`} onClick={() => setModal({ type: "edit", student: s })}>
-                                  Edit
-                                </button>
-                                <button className={`${btnSmall} border-bad/30 text-bad hover:bg-bad/10`} onClick={() => setModal({ type: "delete", student: s })}>
-                                  Delete
-                                </button>
-                              </div>
-                            </td>
-                            )}
-                          </tr>
-                        ))}
-                      </tbody>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
                     ))}
-                  </table>
+                  </div>
                 </div>
               )}
             </section>

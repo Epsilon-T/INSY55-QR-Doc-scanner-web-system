@@ -76,7 +76,7 @@ export default function Login() {
   return (
     <div className="grid min-h-screen md:grid-cols-[1.15fr_1fr]">
       {/* Photo side: the picture slowly settles in, a navy fade keeps the text readable */}
-      <section className="relative isolate flex min-h-64 flex-col justify-between overflow-hidden bg-navy p-6 text-white md:min-h-screen md:p-12">
+      <section className="relative isolate flex min-h-64 flex-col justify-end overflow-hidden bg-navy p-6 text-white md:min-h-screen md:p-12">
         <img
           src="/Login.jpg"
           alt=""
@@ -85,10 +85,6 @@ export default function Login() {
           }`}
         />
         <div className="absolute inset-0 -z-10 bg-linear-to-t from-navy via-navy/60 to-navy/10" aria-hidden="true" />
-
-        <div {...reveal(0)}>
-          <Logo size="size-14 md:size-20" />
-        </div>
 
         <div>
           <h1 {...reveal(1, "text-3xl font-bold leading-tight md:text-5xl")}>School University Academy</h1>
@@ -110,9 +106,13 @@ export default function Login() {
         <div className="w-full max-w-md">
           <div ref={cardRef} className="rounded-2xl border border-line bg-white p-7 shadow-xl shadow-navy/10 md:p-9">
             <form className="grid gap-5" onSubmit={handleSubmit}>
-              <div {...reveal(1)}>
+              <div {...reveal(0, "flex justify-center")}>
+                <Logo size="size-20" />
+              </div>
+
+              <div {...reveal(1, "text-center")}>
                 <h2 className="text-3xl font-bold">Welcome back</h2>
-                <p className="mt-1 text-muted">Log in with the account your administrator gave you.</p>
+                <p className="mt-1 text-muted">Sign in with the account your administrator gave you.</p>
               </div>
 
               <div {...reveal(2, "grid gap-1.5")}>
@@ -207,7 +207,7 @@ export default function Login() {
                   </>
                 ) : (
                   <>
-                    Log in
+                    Sign in
                     <Icon className="size-5 transition-transform group-hover:translate-x-1">
                       <path d="M5 12h14M13 6l6 6-6 6" />
                     </Icon>

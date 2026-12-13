@@ -8,10 +8,11 @@ from fastapi import HTTPException
 from .helpers import YEAR_LEVELS
 
 NAME_PATTERN = re.compile(r"^[^\W\d_](?:[^\W\d_]|[ .'’\-,])*$")
-STUDENT_ID_PATTERN = re.compile(r"^[A-Za-z0-9-]{5,20}$")
+STUDENT_ID_PATTERN = re.compile(r"^[0-9]{9}$")
 COURSE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 &.-]{1,29}$")
 SECTION_PATTERN = re.compile(r"^[A-Za-z0-9-]{1,10}$")
 EMAIL_PATTERN = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
+SCHOOL_EMAIL_DOMAIN = "@sua.edu.ph"
 MIN_PASSWORD = 8
 
 
@@ -29,7 +30,7 @@ def clean_student_id(value: str) -> str:
     if not text:
         bad("Enter the student number.")
     if not STUDENT_ID_PATTERN.match(text):
-        bad("The student number must be 5 to 20 letters, numbers or hyphens, with no spaces.")
+        bad("The student number must be exactly 9 digits.")
     return text
 
 
@@ -72,14 +73,18 @@ def clean_year(value: str, keep: str | None = None) -> str:
     return text
 
 
-def clean_email(value: str) -> str:
+def clean_email(value: str, school_only: bool = True) -> str:
+    """school_only: the email must end with @sua.edu.ph. It is turned off only when an older account is
+    edited and its email is not being changed."""
     text = value.strip().lower()
     if not text:
         bad("Enter the email address.")
     if len(text) > 150:
         bad("The email must be 150 characters or fewer.")
     if not EMAIL_PATTERN.match(text):
-        bad("Enter a valid email address, like name@school.edu.")
+        bad(f"Enter a valid email address, like name{SCHOOL_EMAIL_DOMAIN}.")
+    if school_only and not text.endswith(SCHOOL_EMAIL_DOMAIN):
+        bad(f"The email must end with {SCHOOL_EMAIL_DOMAIN}.")
     return text
 
 

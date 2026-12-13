@@ -113,7 +113,8 @@ function StaffForm({ account, onSave, onCancel }) {
   // One check per field. Each returns a message, or "" when the value is fine.
   const check = {
     staffName: checkName,
-    schoolEmail: checkEmail,
+    // an older account keeps its email as long as it is not changed
+    schoolEmail: (v) => checkEmail(v, { schoolOnly: !isEdit || v.trim().toLowerCase() !== account.schoolEmail.toLowerCase() }),
     staffRole: (v) => (v ? "" : "Choose a role."),
     password: (v) => (wantsPassword ? checkPassword(v) : ""),
     confirm: (v) => (wantsPassword ? checkConfirm(fields.password, v) : ""),
@@ -186,7 +187,7 @@ function StaffForm({ account, onSave, onCancel }) {
             {...invalidProps("staffName")}
           />
         </Field>
-        <Field label="School email" error={errors.schoolEmail} hint="They use this to log in.">
+        <Field label="School email" error={errors.schoolEmail} hint="Must end with @sua.edu.ph.">
           <input
             type="email"
             className={`${inputClass} ${flag("schoolEmail")}`}
@@ -194,6 +195,7 @@ function StaffForm({ account, onSave, onCancel }) {
             onChange={change("schoolEmail")}
             onBlur={() => touch("schoolEmail")}
             maxLength={150}
+            placeholder="name@sua.edu.ph"
             autoComplete="off"
             {...invalidProps("schoolEmail")}
           />
@@ -204,7 +206,7 @@ function StaffForm({ account, onSave, onCancel }) {
             <option value="Admin">Admin</option>
           </Select>
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-1">
           <Field
             label={isEdit ? "New password" : "Password"}
             error={errors.password}

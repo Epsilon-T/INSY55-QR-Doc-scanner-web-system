@@ -28,9 +28,9 @@ class StaffUpdate(BaseModel):
     password: str | None = None  # empty or missing keeps the current password
 
 
-def check_details(name: str, email: str, role: str) -> tuple[str, str]:
+def check_details(name: str, email: str, role: str, school_only: bool = True) -> tuple[str, str]:
     name = clean_name(name)
-    email = clean_email(email)
+    email = clean_email(email, school_only)
     if role not in ROLES:
         raise HTTPException(status_code=400, detail="Choose a valid role.")
     return name, email
@@ -70,7 +70,9 @@ def update_staff(
     if staff is None:
         raise HTTPException(status_code=404, detail="Staff account not found.")
 
-    name, email = check_details(data.staffName, data.schoolEmail, data.staffRole)
+    # An older account keeps its email (for example admin@sua.edu) as long as it is not changed
+    email_changed = data.schoolEmail.strip().lower() != staff.schoolEmail.lower()
+    name, email = check_details(data.staffName, data.schoolEmail, data.staffRole, school_only=email_changed)
     taken = db.scalar(select(Staff).where(Staff.schoolEmail == email, Staff.staffID != staff_id))
     if taken is not None:
         raise HTTPException(status_code=409, detail="A staff account with this email already exists.")

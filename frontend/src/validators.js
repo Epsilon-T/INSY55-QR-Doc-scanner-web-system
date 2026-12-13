@@ -3,9 +3,10 @@
 // Every check returns an error message, or "" when the value is fine.
 
 export const NAME_PATTERN = /^\p{L}(?:[\p{L}\p{M}]|[ .'’\-,])*$/u;
-export const STUDENT_ID_PATTERN = /^[A-Za-z0-9-]{5,20}$/;
+export const STUDENT_ID_PATTERN = /^\d{9}$/;
 export const COURSE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9 &.-]{1,29}$/;
 export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+export const SCHOOL_EMAIL_DOMAIN = "@sua.edu.ph";
 export const MIN_PASSWORD = 8;
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -18,8 +19,7 @@ export const tidy = (text) => text.trim().replace(/\s+/g, " ");
 export function checkStudentID(value) {
   const text = value.trim();
   if (!text) return "Enter the student number.";
-  if (/\s/.test(text)) return "The student number can't contain spaces.";
-  if (!STUDENT_ID_PATTERN.test(text)) return "Use 5 to 20 letters, numbers or hyphens.";
+  if (!STUDENT_ID_PATTERN.test(text)) return "The student number must be exactly 9 digits.";
   return "";
 }
 
@@ -39,11 +39,13 @@ export function checkCourse(value) {
   return "";
 }
 
-export function checkEmail(value) {
+// schoolOnly: the email must end with @sua.edu.ph (turned off only when editing an older account whose email is unchanged)
+export function checkEmail(value, { schoolOnly = true } = {}) {
   const text = value.trim();
   if (!text) return "Enter the email address.";
   if (text.length > 150) return "The email must be 150 characters or fewer.";
-  if (!EMAIL_PATTERN.test(text)) return "Enter a valid email address, like name@school.edu.";
+  if (!EMAIL_PATTERN.test(text)) return `Enter a valid email address, like name${SCHOOL_EMAIL_DOMAIN}.`;
+  if (schoolOnly && !text.toLowerCase().endsWith(SCHOOL_EMAIL_DOMAIN)) return `The email must end with ${SCHOOL_EMAIL_DOMAIN}.`;
   return "";
 }
 
