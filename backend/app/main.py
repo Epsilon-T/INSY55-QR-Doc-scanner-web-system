@@ -12,15 +12,27 @@ from .database import get_db
 from .routers import auth, history, logs, scan, staff, stats, students
 
 app = FastAPI(title="School University Academy QR System")
+# CORS Configuration
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
-        "http://localhost:5173",  # Local Vite development
-        "https://YOUR-NETLIFY-SITE.netlify.app",
+        "http://localhost:5173",
+        "https://gorgeous-sunshine-9ff6af.netlify.app",
     ],
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=[
+        "GET",
+        "POST",
+        "PUT",
+        "PATCH",
+        "DELETE",
+        "OPTIONS",
+    ],
+    allow_headers=[
+        "Authorization",
+        "Content-Type",
+        "Accept",
+    ],
 )
 app.include_router(auth.router)
 app.include_router(students.router)
