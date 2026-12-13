@@ -27,6 +27,12 @@ const icons = {
       <path d="M16 4.7a3.5 3.5 0 0 1 0 6.6M18 14.8c1.9.7 3.2 2.4 3.5 5.2" />
     </Icon>
   ),
+  history: (
+    <Icon>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </Icon>
+  ),
   personnel: (
     <Icon>
       <circle cx="9" cy="8" r="3.5" />
@@ -70,9 +76,17 @@ const NAV_ITEMS = [
   {
     to: "/students",
     label: "Student Information Management",
-    description: "Manage student records, photos and CORs",
+    description: (role) =>
+      role === "Admin" ? "Manage student records, photos and CORs" : "Look up registered students (view only)",
     icon: icons.students,
-    roles: ["Admin"],
+    roles: ["Admin", "Security"],
+  },
+  {
+    to: "/history",
+    label: "Entry Log",
+    description: "Every scan: who entered, who was denied, and why",
+    icon: icons.history,
+    roles: ["Admin", "Security"],
   },
   {
     to: "/personnel",
@@ -127,6 +141,7 @@ export default function Layout() {
     items.find((i) => (i.to === "/" ? pathname === "/" : pathname.startsWith(i.to))) ?? items[0];
   const activeIndex = items.indexOf(current);
   const roleText = user.staffRole === "Security" ? "Security Staff" : "Admin";
+  const description = typeof current.description === "function" ? current.description(user.staffRole) : current.description;
 
   useEffect(() => {
     const timer = setTimeout(() => setShown(true), 50);
@@ -260,7 +275,7 @@ export default function Layout() {
 
             <div className="min-w-0 text-center">
               <p className="truncate font-head text-lg font-bold leading-tight">{current.label}</p>
-              <p className="hidden truncate text-sm text-muted md:block">{current.description}</p>
+              <p className="hidden truncate text-sm text-muted md:block">{description}</p>
               <p className="truncate text-xs text-muted md:hidden">
                 <Clock compact />
               </p>

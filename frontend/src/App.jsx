@@ -6,6 +6,7 @@ import Personnel from "./pages/Personnel.jsx";
 import Scanner from "./pages/Scanner.jsx";
 import Layout from "./components/Layout.jsx";
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
+import EntryLog from "./pages/EntryLog.jsx";
 
 export default function App() {
   return (
@@ -15,7 +16,7 @@ export default function App() {
         <Route path="/" element={<Dashboard />} />
         <Route
           path="/students"
-          element={<ProtectedRoute roles={["Admin"]}><StudentManagement /></ProtectedRoute>}
+          element={<ProtectedRoute roles={["Admin", "Security"]}><StudentManagement /></ProtectedRoute>}
         />
         <Route
           path="/scanner"
@@ -24,6 +25,10 @@ export default function App() {
         <Route
           path="/personnel"
           element={<ProtectedRoute roles={["Admin"]}><Personnel /></ProtectedRoute>}
+        />
+        <Route
+          path="/history"
+          element={<ProtectedRoute roles={["Admin", "Security"]}><EntryLog /></ProtectedRoute>}
         />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
